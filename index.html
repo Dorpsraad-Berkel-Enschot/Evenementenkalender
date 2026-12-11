@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evenementenkalender</title>
+  <link rel="stylesheet" href="../style.css">
+  <script src="../app.js" defer></script>
+</head>
+<body>
+  <main class="calendar" aria-labelledby="calendar-title">
+    <header class="calendar-header">
+      <h1 id="calendar-title">Evenementenkalender</h1>
+      <p>Ontdek wat er te doen is in Berkel-Enschot.</p>
+      <div class="toolbar">
+        <p id="status" role="status" aria-live="polite">Evenementen laden…</p>
+        <button id="refresh" type="button">Vernieuwen</button>
+      </div>
+    </header>
+    <div id="events" aria-busy="true"></div>
+    <footer><span id="updated"></span><span id="version"></span></footer>
+    <noscript>Schakel JavaScript in om de evenementenkalender te bekijken.</noscript>
+  </main>
+</body>
+</html>
