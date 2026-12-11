@@ -4,7 +4,7 @@
 const CONFIG = Object.freeze({
   year: 2027,
   apiUrl: 'https://script.google.com/macros/s/AKfycbz2LNFGOXk7UOp8OxZe5WbwwBSvfbzI0KM1E9I4cvKGl4FDAR6POjdSJyAIdmiCgC0/exec',
-  version: '0.1.0',
+  version: '0.2.0',
   timeoutMs: 30000
 });
 const MONTHS = ['Januari','Februari','Maart','April','Mei','Juni','Juli','Augustus','September','Oktober','November','December'];
@@ -14,6 +14,14 @@ const statusEl = document.getElementById('status');
 const eventsEl = document.getElementById('events');
 const refreshEl = document.getElementById('refresh');
 const updatedEl = document.getElementById('updated');
+const searchEl = document.getElementById('search');
+const monthEl = document.getElementById('month');
+const clearEl = document.getElementById('clear');
+let allEvents = [];
+let loaded = false;
+const expanded = new Set();
+MONTHS.forEach((name, i) => monthEl.add(new Option(name, String(i+1))));
+monthEl.add(new Option('Datum nog niet bekend', '13'));
 const title = `Evenementenkalender ${CONFIG.year}`;
 document.title = title;
 document.getElementById('calendar-title').textContent = title;
@@ -51,18 +59,78 @@ function dateLabel(event) {
   };
 }
 
+const fullDate = new Intl.DateTimeFormat('nl-NL', {weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+function detailDate(event) {
+  const start = parseDate(event.startDate), end = parseDate(event.endDate);
+  if (!start) return eventMonth(event) === 13 ? 'Datum nog niet bekend' : `${MONTHS[eventMonth(event)-1]} ${CONFIG.year} – datum volgt`;
+  return fullDate.format(start) + (end && end > start ? ' t/m ' + fullDate.format(end) : '');
+}
+function safeUrl(value) {
+  try { const url = new URL(value); return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''; }
+  catch { return ''; }
+}
 function renderEvent(event) {
   const item = el('li','event');
+  const details = el('details','event-details');
+  const summary = el('summary','event-summary');
   const date = el('div','date');
   const label = dateLabel(event);
   date.append(el('strong','',label.main),el('small','',label.sub));
   const body = el('div','event-body');
-  body.append(el('h3','',event.title));
+  body.append(el('span','event-title',event.title));
   if (event.location) body.append(el('p','location',event.location));
   if (event.provisional) body.append(el('p','provisional','Voorlopig evenement'));
-  item.append(date,body);
+  const chevron = el('span','chevron');
+  chevron.setAttribute('aria-hidden','true');
+  summary.append(date,body,chevron);
+  const panel = el('div','detail-panel');
+  const dl = el('dl');
+  function field(name,value) {
+    if (!value) return;
+    dl.append(el('dt','',name),el('dd','',value));
+  }
+  field('Datum', detailDate(event));
+  field('Tijd', [event.startTime,event.endTime].filter(Boolean).join(' – '));
+  field('Locatie',event.location);
+  field('Organisatie',event.organization);
+  if (event.provisional) field('Status','Voorlopig – nog niet definitief bevestigd');
+  panel.append(dl);
+  if (event.description) panel.append(el('p','description',event.description));
+  const url = safeUrl(event.infoUrl);
+  if (url) {
+    const link = el('a','info-link','Meer informatie ↗');
+    link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label','Meer informatie over '+event.title+' (nieuw tabblad)');
+    panel.append(link);
+  }
+  details.append(summary,panel);
+  details.open = expanded.has(String(event.id));
+  details.addEventListener('toggle',()=> {
+    if (!details.isConnected) return;
+    if (details.open) expanded.add(String(event.id)); else expanded.delete(String(event.id));
+  });
+  item.append(details);
   return item;
 }
+
+function normalize(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('nl');
+}
+function applyFilters() {
+  if (!loaded) return;
+  const words = normalize(searchEl.value).trim().split(/\s+/).filter(Boolean);
+  const month = Number(monthEl.value);
+  const filtered = allEvents.filter(event => {
+    const haystack = normalize([event.title,event.location,event.organization,event.description].join(' '));
+    return (!month || eventMonth(event) === month) && words.every(word => haystack.includes(word));
+  });
+  renderCalendar(filtered);
+  statusEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'evenement' : 'evenementen'}` + (words.length || month ? ` van ${allEvents.length}` : '');
+  clearEl.disabled = !searchEl.value && !month;
+}
+searchEl.addEventListener('input',applyFilters);
+monthEl.addEventListener('change',applyFilters);
+clearEl.addEventListener('click',()=> { searchEl.value=''; monthEl.value='0'; expanded.clear(); applyFilters(); searchEl.focus(); });
 
 function renderCalendar(events) {
   const groups = new Map();
@@ -87,12 +155,14 @@ function renderCalendar(events) {
     section.append(heading,ul);
     fragment.append(section);
   }
-  if (!events.length) fragment.append(el('p','','Er zijn nog geen evenementen gepubliceerd.'));
+  if (!events.length) fragment.append(el('p','empty',allEvents.length ? 'Geen evenementen gevonden. Pas je zoekopdracht of maandfilter aan.' : 'Er zijn nog geen evenementen gepubliceerd.'));
   eventsEl.replaceChildren(fragment);
 }
 
 async function loadCalendar() {
   refreshEl.disabled = true;
+  loaded = false;
+  searchEl.disabled = monthEl.disabled = clearEl.disabled = true;
   eventsEl.setAttribute('aria-busy','true');
   statusEl.classList.remove('error');
   statusEl.textContent = 'Evenementen laden…';
@@ -108,8 +178,10 @@ async function loadCalendar() {
     const data = await response.json();
     if (data.success !== true || data.year !== CONFIG.year || !Array.isArray(data.events)) throw new Error('Onverwachte API-uitvoer of kalenderjaar.');
     if (!data.events.every(event => event && typeof event.title === 'string')) throw new Error('Ongeldige evenementgegevens.');
-    renderCalendar(data.events);
-    statusEl.textContent = `${data.events.length} ${data.events.length === 1 ? 'evenement' : 'evenementen'}`;
+    allEvents = data.events;
+    loaded = true;
+    searchEl.disabled = monthEl.disabled = false;
+    applyFilters();
     const updated = new Date(data.updatedAt);
     if (Number.isFinite(updated.getTime())) updatedEl.textContent = 'Gegevens opgehaald: ' + updated.toLocaleString('nl-NL',{timeZone:'Europe/Amsterdam'});
   } catch (error) {
