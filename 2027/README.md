@@ -27,3 +27,10 @@ De JavaScript-syntaxis is lokaal gecontroleerd; de browserverbinding met de live
 Zoeken op titel, locatie, organisatie en omschrijving (hoofdletter- en accentongevoelig, alle zoekwoorden moeten voorkomen). Maandfilter groepeert op beginmaand of opgegeven maand; onbekende maand heeft een aparte optie. Filters blijven actief bij Vernieuwen. Details openen met muis, aanraking of toetsenbord. Alleen aanwezige velden worden getoond; links openen in een nieuw tabblad. API v1.0.0 blijft ongewijzigd.
 
 Test: zoek Koningsdag; filter januari (5 bij de laatst bevestigde bron); combineer januari en BEnder (1); wis filters; zoek iets onbestaands; open BEnder en controleer datum, organisatie en link; open New Tech Experience; test Vernieuwen met actief filter, offline/herstel en 390 px breedte. Controleer openbare organisatienamen voor publicatie.
+
+### v0.2.1 – 11 december 2026
+- T-003b: Correctie filter 'Datum nog niet bekend'.
+- Evenementen waarvan alleen de maand bekend is,
+  worden ook bij dit filter weergegeven.
+- Maandindeling en sortering blijven ongewijzigd.
+- Lokale praktijktest geslaagd.

@@ -4,7 +4,7 @@
 const CONFIG = Object.freeze({
   year: 2027,
   apiUrl: 'https://script.google.com/macros/s/AKfycbz2LNFGOXk7UOp8OxZe5WbwwBSvfbzI0KM1E9I4cvKGl4FDAR6POjdSJyAIdmiCgC0/exec',
-  version: '0.2.0',
+  version: '0.2.1',
   timeoutMs: 30000
 });
 const MONTHS = ['Januari','Februari','Maart','April','Mei','Juni','Juli','Augustus','September','Oktober','November','December'];
@@ -122,7 +122,11 @@ function applyFilters() {
   const month = Number(monthEl.value);
   const filtered = allEvents.filter(event => {
     const haystack = normalize([event.title,event.location,event.organization,event.description].join(' '));
-    return (!month || eventMonth(event) === month) && words.every(word => haystack.includes(word));
+    const matchesMonth = month === 13
+  ? !parseDate(event.startDate)
+  : !month || eventMonth(event) === month;
+
+return matchesMonth && words.every(word => haystack.includes(word));
   });
   renderCalendar(filtered);
   statusEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'evenement' : 'evenementen'}` + (words.length || month ? ` van ${allEvents.length}` : '');
